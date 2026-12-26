@@ -1,5 +1,4 @@
-# Place this file at .github/workflows/combinatorial-testing.yml in a repository
-# containing the combinatorial-testing directory. This produces CI artifacts only.
+# Build and package the runtime skill from the repository source tree.
 name: Package combinatorial testing skill
 'on':
   workflow_dispatch:
@@ -25,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          revision=$(tr -d '\r\n' < combinatorial-testing/build/pict-revision.txt)
+          revision=$(tr -d '\r\n' < build-support/pict-revision.txt)
           [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
           git init upstream-pict
           git -C upstream-pict remote add origin https://github.com/microsoft/pict.git
@@ -49,13 +48,13 @@ jobs:
               ;;
             macos-*)
               platform=(-DCMAKE_OSX_ARCHITECTURES="$CT_ARCH" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)
-              pict_flags=(-DCMAKE_CXX_FLAGS=-Wno-unqualified-std-cast-call)
+              pict_flags=(-DCMAKE_CXX_FLAGS="-Wno-unqualified-std-cast-call -Wno-error=unused-but-set-variable")
               ;;
             linux-*)
               pict_flags=('-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc')
               ;;
           esac
-          cmake -S combinatorial-testing -B helper-build -DCMAKE_BUILD_TYPE=Release "${platform[@]}"
+          cmake -S . -B helper-build -DCMAKE_BUILD_TYPE=Release "${platform[@]}"
           cmake --build helper-build --config Release --parallel
           cmake --install helper-build --config Release --prefix "$PWD/stage/$CT_TARGET"
           cmake -S upstream-pict -B pict-build -DCMAKE_BUILD_TYPE=Release \
@@ -75,7 +74,7 @@ jobs:
           cp "pict-install/bin/pict$CT_SUFFIX" "$bin/pict$CT_SUFFIX"
           cmake "-DHELPER=$bin/ct-helper$CT_SUFFIX" "-DPICT=$bin/pict$CT_SUFFIX" \
             "-DCATALOG=$root/combinatorial-testing/assets/orthogonal" \
-            "-DWORK_DIR=$root/smoke-output" -P combinatorial-testing/build/smoke.cmake
+            "-DWORK_DIR=$root/smoke-output" -P build-support/smoke.cmake
           tar -C stage -czf "$CT_TARGET.tar.gz" "$CT_TARGET"
       - uses: actions/upload-artifact@v4
         with:
@@ -99,7 +98,7 @@ jobs:
           set -euo pipefail
           mkdir -p bundle/combinatorial-testing/bin
           cp -R combinatorial-testing/SKILL.md combinatorial-testing/assets \
-            combinatorial-testing/licenses combinatorial-testing/references bundle/combinatorial-testing/
+            combinatorial-testing/licenses bundle/combinatorial-testing/
           for target in windows-x64 macos-x64 macos-arm64 linux-x64 linux-arm64; do
             tar -xzf "binary-artifacts/$target.tar.gz" -C bundle/combinatorial-testing/bin
           done
