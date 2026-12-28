@@ -40,6 +40,17 @@ description: 自然言語で指定された因子・水準・禁則から、組�
 
 `VERIFY_LIMIT` が出たら、検証が上限内に完了しなかったことを伝える。禁則違反や網羅漏れを検出した場合は、診断に従って該当する問題を伝える。生成に失敗した場合も、作成済みの `data/` は診断用に残す。部分出力を最終結果として扱わない。
 
+#### seed を使う場合
+
+利用者が以前の `testcase.tsv`、seed TSV、または必須ケースを指定した場合は `/e` を使う。日本語で指定されたケースは因子と水準を確定し、曖昧さを解消してから、因子名をヘッダーに持つ UTF-8 の `data/seed-cases.tsv` に完全行または部分行として記録する。以前のファイルを使う場合も `data/seed-cases.tsv` にコピーし、元ファイルを変更しない。部分行は未指定因子を空欄にする。指定値は `test-model.tsv` と完全一致させる。
+
+1. seed が存在するときは、PICT の実行前に `ct-helper inspect-seed ../test-model.tsv seed-cases.tsv` を実行する。出力が `NO_UNKNOWN_FACTORS_OR_LEVELS` なら除外オプションなしで進む。`UNKNOWN_FACTOR` または `UNKNOWN_LEVEL` が出たら、対象の列・水準と該当箇所を利用者に示し、除外してよいか確認する。了承前に除外した seed を作らず、PICT も実行しない。了承後は未知因子の列全体を除外し、未知水準のセルだけを空欄にする。拒否されたら seed の修正または生成の中止を利用者と決める。
+2. `ct-helper prepare ../test-model.tsv pict-model.txt seed-cases.tsv pict-seed.tsv` を実行する。未知因子の除外が了承済みなら末尾に `--drop-unknown-factors`、未知水準の消去が了承済みなら `--clear-unknown-values` を付ける。これらのフラグは、該当する利用者の了承を得た場合だけ使う。CLI は seed の値を内部 ID に変換し、`data/pict-seed.tsv` を作る。seed が禁則と矛盾する場合はエラーになるため、該当行を示して修正または除外を確認し、了承された修正後の seed で再実行する。
+3. PICT を `pict-model.txt /e:pict-seed.tsv` で実行する。標準出力・標準エラーの保存方法と終了コードの扱いは通常のペアワイズ手順と同じ。
+4. `ct-helper finalize ../test-model.tsv pict-output.tsv OUTPUT FORMAT --seed pict-seed.tsv` を実行する。CLI は通常の禁則・ペア網羅検証に加えて、各 seed の保持も検証する。完全行は全セルが一致する行、部分行は指定した全セルが一致する行が少なくとも1件必要。検証に失敗した場合は最終ファイルを作らず、失敗した seed 行を利用者へ説明する。
+
+seed を使う場合、`data/` には利用者向け `seed-cases.tsv` と PICT 内部形式 `pict-seed.tsv` も残す。日本語の元依頼を保存する場合は `data/seed-request.md` に記録する。seed のない通常生成では従来の `prepare`、PICT、`finalize` 手順を使う。
+
 ### 直交表
 
 納品フォルダ内に `data/` を作り、納品フォルダ直下に UTF-8 モデル `test-model.tsv` を保存する。`data/` を作業ディレクトリにして、インストール済み `ct-helper` の絶対パスで `orthogonal ../test-model.tsv CATALOG OUTPUT FORMAT` を実行する。`CATALOG` と `OUTPUT` には作業ディレクトリへ移る前に確定した絶対パス、`FORMAT` には `tsv`、`csv`、`json` のいずれかを指定する。CLI が内蔵表の選択と割り当てを行い、禁則と各水準ペアの出現回数を検証する。最終ファイルは納品フォルダ直下に置く。直交表では PICT を使わないため、`pict-model.txt`、`pict-output.tsv`、`pict-stderr.log` は作成しない。`ct-helper` と `pict` のバイナリはどちらの方式でも納品フォルダへコピーしない。
@@ -60,7 +71,7 @@ description: 自然言語で指定された因子・水準・禁則から、組�
 - 因子と各因子の水準: 解釈したすべてを列挙
 - 禁則: 利用者の意図を保って解釈したすべての条件。禁則がなければ「禁則なし」と明記
 - 生成ケース数: 最終ファイルのデータ行数。ヘッダー行は数えない
-- 検証結果: ペアワイズ法では禁則遵守と実現可能なペアの網羅、直交表では禁則遵守と直交性の確認結果
-- ファイルの保存先: 納品フォルダ内の `testcase.tsv`、`testcase.csv`、または `testcase.json` と `test-model.tsv` へのリンクとパス、ペアワイズ法で標準エラーがあった場合は `pict-stderr.log` へのリンクとパス、および `data/` 内の中間ファイル一覧を説明する。`ct-helper` と `pict` のバイナリをコピーしていないことも明記する
+- 検証結果: ペアワイズ法では禁則遵守と実現可能なペアの網羅、seed 使用時は完全行・部分行の保持、直交表では禁則遵守と直交性の確認結果
+- ファイルの保存先: 納品フォルダ内の `testcase.tsv`、`testcase.csv`、または `testcase.json` と `test-model.tsv` へのリンクとパス、ペアワイズ法で標準エラーがあった場合は `pict-stderr.log` へのリンクとパス、および `data/` 内の中間ファイル一覧を説明する。seed 使用時は `seed-cases.tsv` と `pict-seed.tsv` も説明する。`ct-helper` と `pict` のバイナリをコピーしていないことも明記する
 
 曖昧さを利用者と解消した場合は、結果報告に確認後の解釈を反映する。処理に失敗した場合、部分ファイルを検証済みの最終結果として扱わず、成功したかのような件数や検証結果を報告しない。診断用の `data/` が残っていれば、その場所を説明する。
