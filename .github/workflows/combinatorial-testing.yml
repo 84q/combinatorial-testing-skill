@@ -59,7 +59,7 @@ jobs:
           cmake --install helper-build --config Release --prefix "$PWD/stage/$CT_TARGET"
           cmake -S upstream-pict -B pict-build -DCMAKE_BUILD_TYPE=Release \
             -DPICT_RUN_TESTS_ENABLED=OFF "${platform[@]}" "${pict_flags[@]}"
-          cmake --build pict-build --config Release --parallel --target pict_cli
+          cmake --build pict-build --config Release --parallel --target pict_cli pict_benchmark
           cmake --install pict-build --config Release --prefix "$PWD/pict-install"
       - name: Run the packaged binaries and archive the platform
         shell: bash
